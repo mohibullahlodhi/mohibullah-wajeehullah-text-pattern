@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Pattern Detection - Professional Search Engine</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-content">
+            <div class="navbar-brand">
+                <span class="brand-icon">🔍</span>
+                <div class="brand-info">
+                    <h2>Pattern Detector</h2>
+                    <span class="brand-subtitle">GPU-Powered Search</span>
+                </div>
+            </div>
+            <div class="navbar-status">
+                <span class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">System Ready</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="page-wrapper">
+        <div class="hero-section">
+            <div class="hero-content">
+                <h1>Advanced Text Pattern Search</h1>
+                <p>Lightning-fast GPU-accelerated pattern matching for large documents</p>
+            </div>
+        </div>
+
+        <div class="main-container">
+        
+        <div class="form-card">
+            <div class="form-header">
+                <h2>Search Configuration</h2>
+                <p>Enter your text and pattern to begin searching</p>
+            </div>
+            
+            <div class="form-body">
+                <div class="input-block">
+                    <div class="input-header">
+                        <label for="text-input">Source Text</label>
+                        <span class="char-count" id="char-count">0 characters</span>
+                    </div>
+                    <textarea id="text-input" placeholder="Paste your text content here..." rows="6" class="textarea-input"></textarea>
+                </div>
+                
+                <div class="search-controls">
+                    <div class="input-block">
+                        <label for="word-input">Search Pattern</label>
+                        <input type="text" id="word-input" placeholder="Enter your search term..." class="text-input">
+                    </div>
+                    
+                    <div class="checkbox-wrapper">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="case-sensitive" class="checkbox-input">
+                            <span class="checkbox-text">Case Sensitive</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <button id="search-btn" class="btn-search">
+                    <span class="btn-icon">🚀</span>
+                    <span class="btn-text">Start Search</span>
+                </button>
+            </div>
+        </div>
+        
+        <div id="loading" class="loading-card" style="display:none;">
+            <div class="loading-content">
+                <div class="spinner"></div>
+                <p>Searching in progress...</p>
+                <span class="loading-subtext">This may take a moment</span>
+            </div>
+        </div>
+        
+        <div id="results" class="results-card" style="display:none;">
+            <div class="results-card-header">
+                <div class="results-title">
+                    <h2>Search Results</h2>
+                    <button class="btn-close" onclick="closeResults()">×</button>
+                </div>
+                <div class="results-stats">
+                    <div class="stat-box">
+                        <span class="stat-label">Matches Found</span>
+                        <span class="stat-value" id="result-count">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Time Elapsed</span>
+                        <span class="stat-value" id="result-time">0ms</span>
+                    </div>
+                </div>
+            </div>
+            <div id="results-content" class="results-list"></div>
+        </div>
+        
+        <div id="error" class="error-card" style="display:none;">
+            <div class="error-content">
+                <div class="error-icon-box">⚠️</div>
+                <div class="error-text">
+                    <h3>Search Error</h3>
+                    <p id="error-message"></p>
+                </div>
+                <button class="btn-close" onclick="closeError()">×</button>
+            </div>
+        </div>
+    </div>
+    </div>
+    
+    <script>
+        // Character counter
+        document.getElementById('text-input').addEventListener('input', function() {
+            const count = this.value.length;
+            document.getElementById('char-count').textContent = count.toLocaleString() + ' / 1,000,000';
+        });
+
+        document.getElementById('search-btn').addEventListener('click', performSearch);
+        document.getElementById('word-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+        
+        async function performSearch() {
+            const text = document.getElementById('text-input').value.trim();
+            const word = document.getElementById('word-input').value.trim();
+            const caseSensitive = document.getElementById('case-sensitive').checked;
+            
+            if (!text || !word) {
+                showError('Please enter both text and search pattern');
+                return;
+            }
+            
+            // Hide previous results
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('search-btn').disabled = true;
+            
+            try {
+                const response = await fetch('/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text, word, caseSensitive })
+                });
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('search-btn').disabled = false;
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResults(data);
+                } else {
+                    showError(data.error || 'Search failed');
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('search-btn').disabled = false;
+                showError('Network error: ' + error.message);
+            }
+        }
+        
+        function showResults(data) {
+            const resultsDiv = document.getElementById('results');
+            const contentDiv = document.getElementById('results-content');
+            
+            document.getElementById('result-count').textContent = data.count.toLocaleString();
+            if (data.executionTime !== undefined) {
+                document.getElementById('result-time').textContent = (data.executionTime * 1000).toFixed(0) + 'ms';
+            }
+            
+            if (data.count > 0) {
+                let html = '<div class="results-items">';
+                data.results.slice(0, 100).forEach((result, index) => {
+                    html += `<div class="result-row">
+                        <span class="result-index">${index + 1}</span>
+                        <span class="result-text">${escapeHtml(result)}</span>
+                    </div>`;
+                });
+                if (data.results.length > 100) {
+                    html += `<div class="results-overflow">+${data.results.length - 100} additional matches</div>`;
+                }
+                html += '</div>';
+                
+                contentDiv.innerHTML = html;
+            } else {
+                contentDiv.innerHTML = '<div class="empty-state"><p>No matches found for your search</p></div>';
+            }
+            
+            resultsDiv.style.display = 'block';
+        }
+        
+        function showError(message) {
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('error').style.display = 'block';
+        }
+
+        function closeResults() {
+            document.getElementById('results').style.display = 'none';
+        }
+
+        function closeError() {
+            document.getElementById('error').style.display = 'none';
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
